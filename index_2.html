@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TaskSheet — Kanban + Flow ที่มี Google Sheets เป็นฐานข้อมูล</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EEF1F6;
+    --surface:#FFFFFF;
+    --ink:#1F2937;
+    --ink-soft:#5B6472;
+    --ink-faint:#939BAA;
+    --line:#DCE1EA;
+    --primary:#3454D1;
+    --primary-dark:#2a44b0;
+    --primary-soft:#E7ECFC;
+    --amber:#F2A93B;
+    --amber-soft:#FCEFD8;
+    --success:#2FA84F;
+    --success-soft:#E4F5E8;
+    --danger:#E4572E;
+    --danger-soft:#FBE4DC;
+    --radius:14px;
+    --shadow-lift:0 10px 30px rgba(15,23,42,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-position:-1px -1px;
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  header{
+    padding:32px 40px 20px;
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand .logo{
+    width:38px;height:38px;border-radius:10px;
+    background:linear-gradient(135deg, var(--primary), #6C8CFF);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 12px rgba(52,84,209,0.35);
+    flex-shrink:0;
+  }
+  .brand .logo svg{width:20px;height:20px;}
+  .brand h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:26px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:-0.02em;
+  }
+  .brand p{
+    margin:2px 0 0;
+    color:var(--ink-soft);
+    font-size:13px;
+  }
+  .header-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .stat-pill{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    background:var(--surface);
+    border:1px solid var(--line);
+    padding:8px 14px;
+    border-radius:999px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .stat-pill b{color:var(--ink); font-weight:600;}
+  .status{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    background:var(--surface);
+    border:1px solid var(--line);
+    padding:8px 14px;
+    border-radius:999px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#C7CCD6;transition:background .2s;}
+  .dot.live{background:var(--success);}
+  .dot.err{background:var(--danger);}
+
+  .toolbar{
+    margin:0 40px 24px;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .toolbar .add-row{display:flex; gap:10px; flex-wrap:wrap; flex:1 1 100%;}
+  .toolbar .filter-row{display:flex; gap:10px; flex-wrap:wrap; flex:1 1 100%; border-top:1px dashed var(--line); padding-top:12px; margin-top:2px;}
+  .toolbar input[type=text], .toolbar input[type=date]{
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:11px 14px;
+    font-family:'Inter';
+    font-size:14px;
+    outline:none;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .toolbar input[type=text].title-field{flex:1; min-width:200px;}
+  .toolbar input[type=text]:focus, .toolbar input[type=date]:focus{border-color:var(--primary);}
+  .search-wrap{position:relative; flex:1; min-width:180px;}
+  .search-wrap svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:.45;}
+  .search-wrap input{width:100%; padding-left:36px;}
+  select{
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:11px 14px;
+    font-family:'Inter';
+    font-size:14px;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  button.primary{
+    background:var(--primary);
+    color:white;
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-family:'Inter';
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:background .15s, transform .1s;
+  }
+  button.primary:hover{background:var(--primary-dark);}
+  button.primary:active{transform:scale(0.97);}
+  button.primary:disabled{background:#AEB8D6;cursor:not-allowed;}
+  button.ghost{
+    background:transparent;
+    color:var(--ink-soft);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 14px;
+    font-family:'Inter';
+    font-weight:500;
+    font-size:13px;
+    cursor:pointer;
+  }
+  button.ghost:hover{background:var(--bg); color:var(--ink);}
+
+  .board{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:20px;
+    padding:0 40px 40px;
+  }
+  @media (max-width:840px){ .board{grid-template-columns:1fr;} header{padding:24px 20px 16px;} .toolbar{margin:0 20px 20px;} }
+
+  .column{
+    background:rgba(255,255,255,0.55);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+    min-height:220px;
+    transition:background .15s, border-color .15s;
+  }
+  .column.drag-over{background:var(--primary-soft); border-color:var(--primary);}
+  .column-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px;
+    padding:0 4px;
+  }
+  .column-head-left{display:flex; align-items:center; gap:8px;}
+  .col-dot{width:9px;height:9px;border-radius:50%;}
+  .col-dot.todo{background:var(--ink-faint);}
+  .col-dot.doing{background:var(--amber);}
+  .col-dot.done{background:var(--success);}
+  .column-head h2{
+    font-family:'Space Grotesk';
+    font-size:15px;
+    margin:0;
+  }
+  .count{
+    font-family:'JetBrains Mono';
+    font-size:12px;
+    color:var(--ink-soft);
+    background:var(--surface);
+    border:1px solid var(--line);
+    padding:2px 8px;
+    border-radius:999px;
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px 14px 12px;
+    margin-bottom:10px;
+    position:relative;
+    box-shadow:0 1px 2px rgba(15,23,42,0.04);
+    transition:transform .15s, box-shadow .15s, opacity .15s;
+    cursor:pointer;
+  }
+  .card:hover{transform:translateY(-2px); box-shadow:0 6px 16px rgba(15,23,42,0.08);}
+  .card.dragging{opacity:0.4;}
+  .row-tab{
+    position:absolute;
+    top:-9px;
+    right:12px;
+    background:var(--ink);
+    color:#fff;
+    font-family:'JetBrains Mono';
+    font-size:10px;
+    padding:2px 7px;
+    border-radius:6px;
+    letter-spacing:.02em;
+  }
+  .card-title{
+    font-size:14px;
+    font-weight:500;
+    line-height:1.4;
+    margin:4px 0 8px;
+    word-break:break-word;
+    padding-right:30px;
+  }
+  .card-due{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    font-family:'JetBrains Mono';
+    font-size:10.5px;
+    color:var(--ink-soft);
+    background:var(--bg);
+    padding:2px 8px;
+    border-radius:999px;
+    margin-bottom:8px;
+  }
+  .card-due.overdue{color:var(--danger); background:var(--danger-soft);}
+  .progress-track{
+    height:5px;
+    background:var(--bg);
+    border-radius:999px;
+    overflow:hidden;
+    margin-bottom:10px;
+  }
+  .progress-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--primary), #6C8CFF);
+    border-radius:999px;
+    transition:width .25s ease;
+  }
+  .progress-fill.complete{background:linear-gradient(90deg, var(--success), #59c97a);}
+  .progress-label{
+    font-family:'JetBrains Mono';
+    font-size:10px;
+    color:var(--ink-faint);
+    margin:-7px 0 9px;
+    display:block;
+  }
+  .card-meta{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+  .priority{
+    font-size:11px;
+    font-weight:600;
+    padding:3px 9px;
+    border-radius:999px;
+    text-transform:capitalize;
+  }
+  .priority.high{background:var(--danger-soft); color:var(--danger);}
+  .priority.medium{background:var(--amber-soft); color:#A0691B;}
+  .priority.low{background:var(--primary-soft); color:var(--primary);}
+  .card-actions{display:flex; gap:2px;}
+  .icon-btn{
+    border:none;
+    background:transparent;
+    color:var(--ink-soft);
+    font-size:13px;
+    cursor:pointer;
+    padding:4px 6px;
+    border-radius:6px;
+  }
+  .icon-btn:hover{background:var(--bg); color:var(--ink);}
+  .empty{
+    color:var(--ink-soft);
+    font-size:13px;
+    text-align:center;
+    padding:24px 8px;
+    border:1px dashed var(--line);
+    border-radius:10px;
+  }
+  .setup-banner{
+    margin:0 40px 20px;
+    background:var(--amber-soft);
+    border:1px solid #EBC77E;
+    color:#8A5A10;
+    padding:14px 18px;
+    border-radius:12px;
+    font-size:13px;
+    line-height:1.6;
+  }
+  .setup-banner code{
+    background:rgba(255,255,255,0.6);
+    padding:1px 6px;
+    border-radius:5px;
+    font-family:'JetBrains Mono';
+  }
+
+  /* ---- Modal ---- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(15,23,42,0.45);
+    display:none; align-items:flex-start; justify-content:center;
+    padding:40px 16px; z-index:100; overflow-y:auto;
+    backdrop-filter:blur(2px);
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--surface);
+    border-radius:16px;
+    max-width:560px; width:100%;
+    box-shadow:var(--shadow-lift);
+    animation:modalIn .18s ease;
+  }
+  @keyframes modalIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+  .modal-head{
+    display:flex; align-items:flex-start; justify-content:space-between;
+    padding:20px 22px 0;
+  }
+  .modal-head .row-tab-static{
+    font-family:'JetBrains Mono'; font-size:11px; color:var(--ink-faint);
+  }
+  .modal-close{
+    border:none; background:var(--bg); color:var(--ink-soft);
+    width:28px; height:28px; border-radius:8px; cursor:pointer; font-size:15px;
+  }
+  .modal-close:hover{background:var(--line); color:var(--ink);}
+  .modal-body{padding:14px 22px 22px;}
+  .field-label{
+    font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--ink-faint); margin:14px 0 6px; display:block;
+  }
+  .modal input[type=text], .modal input[type=date], .modal select{
+    width:100%; border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; font-family:'Inter'; font-size:15px; outline:none; color:var(--ink);
+    background:var(--surface);
+  }
+  .modal .title-input{font-family:'Space Grotesk'; font-weight:600; font-size:18px;}
+  .modal input:focus, .modal select:focus{border-color:var(--primary);}
+  .field-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .status-pills{display:flex; gap:6px; margin-top:6px;}
+  .status-pill-btn{
+    flex:1; border:1px solid var(--line); background:var(--surface);
+    border-radius:9px; padding:8px; font-size:12.5px; font-family:'Inter'; font-weight:500;
+    cursor:pointer; color:var(--ink-soft); transition:all .12s;
+  }
+  .status-pill-btn.active{background:var(--primary); border-color:var(--primary); color:#fff;}
+  .status-pill-btn:hover:not(.active){background:var(--bg);}
+
+  .flow-header{display:flex; align-items:center; justify-content:space-between; margin-top:20px;}
+  .flow-header .field-label{margin:0;}
+  .flow-sub{font-size:12px; color:var(--ink-faint); margin:2px 0 10px;}
+  .flow-list{position:relative;}
+  .flow-step{
+    position:relative;
+    display:flex; align-items:center; gap:8px;
+    padding:6px 0;
+  }
+  .flow-step .connector{
+    position:absolute; left:11px; top:-6px; bottom:calc(100% - 6px);
+    width:2px; background:var(--line);
+  }
+  .flow-step:first-child .connector{display:none;}
+  .flow-check{
+    width:23px; height:23px; border-radius:50%; border:2px solid var(--line);
+    background:var(--surface); flex-shrink:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:transparent; font-size:12px; font-weight:700; transition:all .12s;
+  }
+  .flow-check.done{background:var(--success); border-color:var(--success); color:#fff;}
+  .flow-step input.step-text{
+    flex:1; border:1px solid transparent; background:transparent;
+    padding:7px 9px; border-radius:8px; font-size:13.5px; color:var(--ink);
+  }
+  .flow-step input.step-text:hover{background:var(--bg);}
+  .flow-step input.step-text:focus{border-color:var(--primary); background:var(--surface); outline:none;}
+  .flow-step.done input.step-text{color:var(--ink-faint); text-decoration:line-through;}
+  .step-btns{display:flex; gap:1px; flex-shrink:0;}
+  .step-btn{
+    border:none; background:transparent; color:var(--ink-faint);
+    width:22px; height:22px; border-radius:6px; cursor:pointer; font-size:11px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .step-btn:hover{background:var(--bg); color:var(--ink);}
+  .step-btn.danger:hover{color:var(--danger);}
+  .flow-add{display:flex; gap:8px; margin-top:10px; padding-left:31px;}
+  .flow-add input{flex:1;}
+  .flow-empty{
+    text-align:center; color:var(--ink-faint); font-size:12.5px;
+    padding:16px; border:1px dashed var(--line); border-radius:10px;
+  }
+  .modal-footer{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 22px 22px; gap:10px;
+  }
+  .save-hint{font-size:11.5px; color:var(--ink-faint); display:flex; align-items:center; gap:5px;}
+
+  /* ---- Toasts ---- */
+  .toast-wrap{position:fixed; bottom:20px; right:20px; display:flex; flex-direction:column; gap:8px; z-index:200;}
+  .toast{
+    background:var(--ink); color:#fff; padding:10px 16px; border-radius:10px;
+    font-size:13px; box-shadow:var(--shadow-lift); animation:toastIn .15s ease;
+    display:flex; align-items:center; gap:8px;
+  }
+  .toast.err{background:var(--danger);}
+  .toast.ok{background:var(--success);}
+  @keyframes toastIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 6h16M4 12h10M4 18h13" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1>TaskSheet</h1>
+      <p>Kanban + Flow — ทุกการ์ดคือหนึ่งแถวจริงใน Google Sheets</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="stat-pill">✓ วันนี้ <b id="doneToday">0</b></span>
+    <span class="stat-pill">📋 ทั้งหมด <b id="totalCount">0</b></span>
+    <div class="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">กำลังเชื่อมต่อ...</span>
+    </div>
+  </div>
+</header>
+
+<div class="setup-banner" id="setupBanner">
+  ⚠️ ยังไม่ได้ตั้งค่า URL — เปิดไฟล์นี้ด้วยโปรแกรมแก้ไขข้อความ แล้วแก้ค่า
+  <code>APPS_SCRIPT_URL</code> ในบรรทัดท้ายไฟล์ ให้เป็นลิงก์ Web App ที่ได้จากขั้นตอนใน README.md
+</div>
+
+<div class="toolbar">
+  <div class="add-row">
+    <input type="text" id="titleInput" class="title-field" placeholder="เพิ่มงานใหม่ เช่น ทำสไลด์นำเสนอบทที่ 3" />
+    <select id="priorityInput">
+      <option value="low">ความสำคัญ: ต่ำ</option>
+      <option value="medium" selected>ความสำคัญ: กลาง</option>
+      <option value="high">ความสำคัญ: สูง</option>
+    </select>
+    <input type="date" id="dueDateInput" title="กำหนดส่ง (ไม่บังคับ)" />
+    <button class="primary" id="addBtn">+ เพิ่มงาน</button>
+  </div>
+  <div class="filter-row">
+    <div class="search-wrap">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#5B6472" stroke-width="2"/><path d="M21 21l-3.5-3.5" stroke="#5B6472" stroke-width="2" stroke-linecap="round"/></svg>
+      <input type="text" id="searchInput" placeholder="ค้นหางาน..." />
+    </div>
+    <select id="filterPriority">
+      <option value="all">ทุกระดับความสำคัญ</option>
+      <option value="high">สูง</option>
+      <option value="medium">กลาง</option>
+      <option value="low">ต่ำ</option>
+    </select>
+    <button class="ghost" id="clearFilters">ล้างตัวกรอง</button>
+  </div>
+</div>
+
+<div class="board">
+  <div class="column" data-status="todo">
+    <div class="column-head">
+      <div class="column-head-left"><span class="col-dot todo"></span><h2>To Do</h2></div>
+      <span class="count" id="count-todo">0</span>
+    </div>
+    <div id="col-todo"></div>
+  </div>
+  <div class="column" data-status="doing">
+    <div class="column-head">
+      <div class="column-head-left"><span class="col-dot doing"></span><h2>Doing</h2></div>
+      <span class="count" id="count-doing">0</span>
+    </div>
+    <div id="col-doing"></div>
+  </div>
+  <div class="column" data-status="done">
+    <div class="column-head">
+      <div class="column-head-left"><span class="col-dot done"></span><h2>Done</h2></div>
+      <span class="count" id="count-done">0</span>
+    </div>
+    <div id="col-done"></div>
+  </div>
+</div>
+
+<!-- Task detail + flow editor modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="row-tab-static" id="modalRowTag">Row —</span>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" class="title-input" id="modalTitle" placeholder="ชื่องาน" />
+
+      <div class="field-grid">
+        <div>
+          <span class="field-label">ความสำคัญ</span>
+          <select id="modalPriority">
+            <option value="low">ต่ำ</option>
+            <option value="medium">กลาง</option>
+            <option value="high">สูง</option>
+          </select>
+        </div>
+        <div>
+          <span class="field-label">กำหนดส่ง</span>
+          <input type="date" id="modalDueDate" />
+        </div>
+      </div>
+
+      <span class="field-label">สถานะ</span>
+      <div class="status-pills" id="modalStatusPills">
+        <button class="status-pill-btn" data-status="todo">To Do</button>
+        <button class="status-pill-btn" data-status="doing">Doing</button>
+        <button class="status-pill-btn" data-status="done">Done</button>
+      </div>
+
+      <div class="flow-header">
+        <span class="field-label">🔀 Flow ของงานนี้</span>
+        <span class="progress-label" id="modalProgressLabel">0/0 ขั้นตอน</span>
+      </div>
+      <p class="flow-sub">ระบบสร้างขั้นตอนเริ่มต้นให้อัตโนมัติจากชื่องาน — แก้ไข เพิ่ม ลบ หรือติ๊กว่าทำเสร็จแล้วได้เลย</p>
+      <div class="flow-list" id="flowList"></div>
+      <div class="flow-add">
+        <input type="text" id="newStepInput" placeholder="เพิ่มขั้นตอนใหม่..." />
+        <button class="ghost" id="addStepBtn">+ เพิ่ม</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span class="save-hint" id="saveHint"></span>
+      <div style="display:flex; gap:8px;">
+        <button class="ghost" id="deleteTaskBtn">🗑 ลบงาน</button>
+        <button class="primary" id="modalDoneBtn">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ==== ตั้งค่าตรงนี้: วาง URL ของ Google Apps Script Web App ====
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhI6qV-oJWSzt-tYi40s3hHEqdT7_GCF73sWQvLjQdLPI2Z4BPaF7o5zGraJhiABtz/exec";
+// ===============================================================
+
+const dot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const setupBanner = document.getElementById('setupBanner');
+const addBtn = document.getElementById('addBtn');
+const titleInput = document.getElementById('titleInput');
+const priorityInput = document.getElementById('priorityInput');
+const dueDateInput = document.getElementById('dueDateInput');
+const searchInput = document.getElementById('searchInput');
+const filterPriority = document.getElementById('filterPriority');
+const clearFiltersBtn = document.getElementById('clearFilters');
+
+const columns = { todo: 'col-todo', doing: 'col-doing', done: 'col-done' };
+const nextStatus = { todo: 'doing', doing: 'done', done: null };
+const prevStatus = { todo: null, doing: 'todo', done: 'doing' };
+const statusLabel = { todo: 'To Do', doing: 'Doing', done: 'Done' };
+
+let allTasks = [];
+let currentTaskId = null; // task open in modal
+let flowDraft = [];       // steps being edited in modal (saved on change)
+
+let isConfigured = APPS_SCRIPT_URL.startsWith('http');
+if (!isConfigured) {
+  setupBanner.style.display = 'block';
+  statusText.textContent = 'ยังไม่ได้ตั้งค่า';
+} else {
+  setupBanner.style.display = 'none';
+}
+
+function setStatus(state, text){
+  dot.className = 'dot ' + (state === 'ok' ? 'live' : state === 'err' ? 'err' : '');
+  statusText.textContent = text;
+}
+
+function toast(msg, type){
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' ' + type : '');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+async function apiGet(){
+  const res = await fetch(APPS_SCRIPT_URL + '?action=list');
+  return res.json();
+}
+async function apiPost(body){
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // เลี่ยง CORS preflight
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : str;
+  return div.innerHTML;
+}
+
+function todayISO(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+
+function flowProgress(flow){
+  if (!Array.isArray(flow) || flow.length === 0) return { done: 0, total: 0 };
+  return { done: flow.filter(s => s.done).length, total: flow.length };
+}
+
+function passesFilters(t){
+  const q = searchInput.value.trim().toLowerCase();
+  if (q && !(t.title || '').toLowerCase().includes(q)) return false;
+  const pf = filterPriority.value;
+  if (pf !== 'all' && t.priority !== pf) return false;
+  return true;
+}
+
+function render(tasks){
+  allTasks = tasks;
+  Object.values(columns).forEach(id => document.getElementById(id).innerHTML = '');
+  const counts = { todo:0, doing:0, done:0 };
+  const today = todayISO();
+  let doneToday = 0;
+
+  const visible = tasks.filter(passesFilters);
+
+  visible.forEach(t => {
+    const status = t.status || 'todo';
+    if (!columns[status]) return;
+    counts[status]++;
+
+    const prog = flowProgress(t.flow);
+    const progressPct = prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
+    const isOverdue = t.duedate && t.duedate < today && status !== 'done';
+    if (status === 'done' && (t.updatedat || '').slice(0,10) === today) doneToday++;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.draggable = true;
+    card.dataset.id = t.id;
+    card.dataset.status = status;
+
+    const canBack = prevStatus[status];
+    const canFwd = nextStatus[status];
+
+    card.innerHTML = `
+      <span class="row-tab">Row ${t.row}</span>
+      <div class="card-title">${escapeHtml(t.title)}</div>
+      ${t.duedate ? `<span class="card-due ${isOverdue ? 'overdue' : ''}">📅 ${escapeHtml(t.duedate)}</span>` : ''}
+      ${prog.total ? `
+        <div class="progress-track"><div class="progress-fill ${progressPct===100?'complete':''}" style="width:${progressPct}%"></div></div>
+        <span class="progress-label">🔀 ${prog.done}/${prog.total} ขั้นตอน</span>
+      ` : ''}
+      <div class="card-meta">
+        <span class="priority ${t.priority}">${t.priority}</span>
+        <div class="card-actions">
+          ${canBack ? `<button class="icon-btn" data-act="back" data-id="${t.id}" title="ย้อนกลับ">←</button>` : ''}
+          ${canFwd ? `<button class="icon-btn" data-act="fwd" data-id="${t.id}" title="ถัดไป">→</button>` : ''}
+          <button class="icon-btn" data-act="del" data-id="${t.id}" title="ลบ">🗑</button>
+        </div>
+      </div>
+    `;
+    document.getElementById(columns[status]).appendChild(card);
+  });
+
+  Object.keys(counts).forEach(k => {
+    document.getElementById('count-' + k).textContent = counts[k];
+    if (counts[k] === 0) {
+      const el = document.getElementById(columns[k]);
+      el.innerHTML = '<div class="empty">' + (visible.length === 0 && tasks.length > 0 ? 'ไม่พบงานที่ตรงกับตัวกรอง' : 'ยังไม่มีงานในคอลัมน์นี้') + '</div>';
+    }
+  });
+
+  document.getElementById('totalCount').textContent = tasks.length;
+  document.getElementById('doneToday').textContent = doneToday;
+}
+
+async function refresh(){
+  if (!isConfigured) return;
+  try{
+    setStatus('', 'กำลังซิงก์...');
+    const data = await apiGet();
+    if (data.ok){
+      render(data.tasks);
+      setStatus('ok', 'เชื่อมต่อ Google Sheets แล้ว');
+    } else {
+      setStatus('err', 'API error: ' + data.error);
+    }
+  }catch(err){
+    setStatus('err', 'เชื่อมต่อไม่ได้ ตรวจสอบ URL / การ Deploy');
+  }
+}
+
+addBtn.addEventListener('click', async () => {
+  const title = titleInput.value.trim();
+  if (!title) return;
+  if (!isConfigured){ toast('กรุณาตั้งค่า APPS_SCRIPT_URL ก่อน (ดู README.md)', 'err'); return; }
+  addBtn.disabled = true;
+  try{
+    const data = await apiPost({ action:'create', title, priority: priorityInput.value, dueDate: dueDateInput.value || '' });
+    if (data.ok){
+      render(data.tasks);
+      titleInput.value = '';
+      dueDateInput.value = '';
+      toast('เพิ่มงานแล้ว พร้อม flow อัตโนมัติ 🔀', 'ok');
+    }
+  } finally {
+    addBtn.disabled = false;
+  }
+});
+titleInput.addEventListener('keydown', e => { if (e.key === 'Enter') addBtn.click(); });
+searchInput.addEventListener('input', () => render(allTasks));
+filterPriority.addEventListener('change', () => render(allTasks));
+clearFiltersBtn.addEventListener('click', () => { searchInput.value=''; filterPriority.value='all'; render(allTasks); });
+
+document.body.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.icon-btn');
+  if (btn){
+    e.stopPropagation();
+    const id = btn.dataset.id;
+    const act = btn.dataset.act;
+
+    if (act === 'del'){
+      if (!confirm('ลบงานนี้?')) return;
+      const data = await apiPost({ action:'delete', id });
+      if (data.ok){ render(data.tasks); toast('ลบงานแล้ว'); }
+      return;
+    }
+    const card = btn.closest('.card');
+    const currentCol = card.dataset.status;
+    const target = act === 'fwd' ? nextStatus[currentCol] : prevStatus[currentCol];
+    if (!target) return;
+    const data = await apiPost({ action:'update', id, status: target });
+    if (data.ok) render(data.tasks);
+    return;
+  }
+  const card = e.target.closest('.card');
+  if (card) openModal(card.dataset.id);
+});
+
+/* ---------- Drag & drop between columns ---------- */
+document.body.addEventListener('dragstart', e => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  card.classList.add('dragging');
+  e.dataTransfer.setData('text/plain', card.dataset.id);
+});
+document.body.addEventListener('dragend', e => {
+  const card = e.target.closest('.card');
+  if (card) card.classList.remove('dragging');
+});
+document.querySelectorAll('.column').forEach(col => {
+  col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+  col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+  col.addEventListener('drop', async e => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    const id = e.dataTransfer.getData('text/plain');
+    const target = col.dataset.status;
+    const task = allTasks.find(t => t.id === id);
+    if (!task || task.status === target) return;
+    const data = await apiPost({ action:'update', id, status: target });
+    if (data.ok) render(data.tasks);
+  });
+});
+
+/* ---------- Task detail + Flow editor modal ---------- */
+const modalOverlay = document.getElementById('modalOverlay');
+const modalTitle = document.getElementById('modalTitle');
+const modalPriority = document.getElementById('modalPriority');
+const modalDueDate = document.getElementById('modalDueDate');
+const modalRowTag = document.getElementById('modalRowTag');
+const modalStatusPills = document.getElementById('modalStatusPills');
+const flowListEl = document.getElementById('flowList');
+const modalProgressLabel = document.getElementById('modalProgressLabel');
+const newStepInput = document.getElementById('newStepInput');
+const saveHint = document.getElementById('saveHint');
+
+function openModal(id){
+  const t = allTasks.find(x => x.id === id);
+  if (!t) return;
+  currentTaskId = id;
+  flowDraft = JSON.parse(JSON.stringify(t.flow || []));
+  modalTitle.value = t.title || '';
+  modalPriority.value = t.priority || 'medium';
+  modalDueDate.value = t.duedate || '';
+  modalRowTag.textContent = 'Row ' + t.row;
+  renderStatusPills(t.status || 'todo');
+  renderFlowList();
+  saveHint.textContent = '';
+  document.getElementById('modalDoneBtn').textContent = (t.status === 'done') ? '✓ เสร็จแล้ว' : 'ทำเครื่องหมายว่าเสร็จ';
+  modalOverlay.classList.add('open');
+}
+function closeModal(){
+  modalOverlay.classList.remove('open');
+  currentTaskId = null;
+}
+document.getElementById('modalClose').addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOverlay.classList.contains('open')) closeModal(); });
+
+function renderStatusPills(active){
+  [...modalStatusPills.children].forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.status === active);
+  });
+}
+modalStatusPills.addEventListener('click', async e => {
+  const btn = e.target.closest('.status-pill-btn');
+  if (!btn || !currentTaskId) return;
+  renderStatusPills(btn.dataset.status);
+  const data = await apiPost({ action:'update', id: currentTaskId, status: btn.dataset.status });
+  if (data.ok){ render(data.tasks); flashSaved(); }
+});
+document.getElementById('modalDoneBtn').addEventListener('click', async () => {
+  if (!currentTaskId) return;
+  const data = await apiPost({ action:'update', id: currentTaskId, status: 'done' });
+  if (data.ok){ render(data.tasks); renderStatusPills('done'); flashSaved(); toast('ทำเครื่องหมายว่าเสร็จแล้ว 🎉', 'ok'); }
+});
+document.getElementById('deleteTaskBtn').addEventListener('click', async () => {
+  if (!currentTaskId) return;
+  if (!confirm('ลบงานนี้?')) return;
+  const data = await apiPost({ action:'delete', id: currentTaskId });
+  if (data.ok){ render(data.tasks); closeModal(); toast('ลบงานแล้ว'); }
+});
+
+let saveTaskTimer = null;
+function scheduleSaveTask(){
+  clearTimeout(saveTaskTimer);
+  saveHint.textContent = 'กำลังบันทึก...';
+  saveTaskTimer = setTimeout(async () => {
+    if (!currentTaskId) return;
+    const data = await apiPost({
+      action:'updateTask',
+      id: currentTaskId,
+      title: modalTitle.value.trim(),
+      priority: modalPriority.value,
+      dueDate: modalDueDate.value || ''
+    });
+    if (data.ok){ render(data.tasks); flashSaved(); }
+  }, 500);
+}
+function flashSaved(){
+  saveHint.textContent = '✓ บันทึกแล้ว';
+  setTimeout(() => { if (saveHint.textContent === '✓ บันทึกแล้ว') saveHint.textContent = ''; }, 1500);
+}
+modalTitle.addEventListener('input', scheduleSaveTask);
+modalPriority.addEventListener('change', scheduleSaveTask);
+modalDueDate.addEventListener('change', scheduleSaveTask);
+
+/* ---- Flow (checklist / flowchart) editor ---- */
+function renderFlowList(){
+  const done = flowDraft.filter(s => s.done).length;
+  modalProgressLabel.textContent = `${done}/${flowDraft.length} ขั้นตอน`;
+
+  if (flowDraft.length === 0){
+    flowListEl.innerHTML = '<div class="flow-empty">ยังไม่มีขั้นตอน — เพิ่มขั้นตอนแรกด้านล่างได้เลย</div>';
+    return;
+  }
+
+  flowListEl.innerHTML = flowDraft.map((s, i) => `
+    <div class="flow-step ${s.done ? 'done' : ''}" data-idx="${i}">
+      <div class="connector"></div>
+      <button class="flow-check ${s.done ? 'done' : ''}" data-act="toggle" data-idx="${i}">${s.done ? '✓' : ''}</button>
+      <input class="step-text" data-idx="${i}" value="${escapeHtml(s.text)}" />
+      <div class="step-btns">
+        <button class="step-btn" data-act="up" data-idx="${i}" title="เลื่อนขึ้น" ${i===0?'disabled style="opacity:.25"':''}>↑</button>
+        <button class="step-btn" data-act="down" data-idx="${i}" title="เลื่อนลง" ${i===flowDraft.length-1?'disabled style="opacity:.25"':''}>↓</button>
+        <button class="step-btn danger" data-act="remove" data-idx="${i}" title="ลบขั้นตอน">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+let saveFlowTimer = null;
+function scheduleSaveFlow(){
+  clearTimeout(saveFlowTimer);
+  saveHint.textContent = 'กำลังบันทึก...';
+  saveFlowTimer = setTimeout(async () => {
+    if (!currentTaskId) return;
+    const data = await apiPost({ action:'updateFlow', id: currentTaskId, flow: flowDraft });
+    if (data.ok){ render(data.tasks); flashSaved(); }
+  }, 400);
+}
+
+flowListEl.addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const idx = parseInt(btn.dataset.idx, 10);
+  const act = btn.dataset.act;
+  if (act === 'toggle'){ flowDraft[idx].done = !flowDraft[idx].done; }
+  else if (act === 'remove'){ flowDraft.splice(idx, 1); }
+  else if (act === 'up' && idx > 0){ [flowDraft[idx-1], flowDraft[idx]] = [flowDraft[idx], flowDraft[idx-1]]; }
+  else if (act === 'down' && idx < flowDraft.length - 1){ [flowDraft[idx+1], flowDraft[idx]] = [flowDraft[idx], flowDraft[idx+1]]; }
+  renderFlowList();
+  scheduleSaveFlow();
+});
+flowListEl.addEventListener('input', e => {
+  const input = e.target.closest('.step-text');
+  if (!input) return;
+  flowDraft[parseInt(input.dataset.idx, 10)].text = input.value;
+  scheduleSaveFlow();
+});
+
+function addStep(){
+  const text = newStepInput.value.trim();
+  if (!text) return;
+  flowDraft.push({ id: 's' + Date.now(), text, done:false });
+  newStepInput.value = '';
+  renderFlowList();
+  scheduleSaveFlow();
+}
+document.getElementById('addStepBtn').addEventListener('click', addStep);
+newStepInput.addEventListener('keydown', e => { if (e.key === 'Enter') addStep(); });
+
+refresh();
+if (isConfigured) setInterval(refresh, 8000); // auto-sync ทุก 8 วินาที
+</script>
+</body>
+</html>
