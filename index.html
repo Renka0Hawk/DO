@@ -96,6 +96,72 @@
   .dot.live{background:var(--success);}
   .dot.err{background:var(--danger);}
 
+  /* ---- Notifications ---- */
+  .notif-wrap{position:relative;}
+  .notif-bell{
+    position:relative;
+    width:38px;height:38px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    cursor:pointer;
+    font-size:16px;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s;
+  }
+  .notif-bell:hover{background:var(--bg);}
+  .notif-bell.ring{animation:bellRing .4s ease;}
+  @keyframes bellRing{
+    0%,100%{transform:rotate(0);}
+    20%{transform:rotate(-14deg);}
+    40%{transform:rotate(12deg);}
+    60%{transform:rotate(-8deg);}
+    80%{transform:rotate(6deg);}
+  }
+  .notif-badge{
+    position:absolute; top:-5px; right:-5px;
+    min-width:18px; height:18px; padding:0 4px;
+    border-radius:999px;
+    background:var(--danger);
+    color:#fff;
+    font-family:'JetBrains Mono';
+    font-size:10.5px; font-weight:600;
+    display:flex; align-items:center; justify-content:center;
+    border:2px solid var(--bg);
+  }
+  .notif-panel{
+    display:none;
+    position:absolute; top:46px; right:0;
+    width:320px; max-height:380px; overflow-y:auto;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:12px;
+    box-shadow:var(--shadow-lift);
+    z-index:150;
+    padding:6px;
+  }
+  .notif-panel.open{display:block;}
+  .notif-panel-head{
+    font-family:'Space Grotesk'; font-weight:600; font-size:13px;
+    padding:8px 10px 6px; color:var(--ink);
+  }
+  .notif-item{
+    display:flex; align-items:flex-start; gap:9px;
+    padding:9px 10px;
+    border-radius:9px;
+    cursor:pointer;
+  }
+  .notif-item:hover{background:var(--bg);}
+  .notif-dot{width:7px;height:7px;border-radius:50%;background:var(--amber); margin-top:5px; flex-shrink:0;}
+  .notif-item.overdue .notif-dot{background:var(--danger);}
+  .notif-title{font-size:13px; font-weight:500; color:var(--ink); line-height:1.35;}
+  .notif-meta{font-family:'JetBrains Mono'; font-size:10.5px; color:var(--ink-soft); margin-top:2px;}
+  .notif-item.overdue .notif-meta{color:var(--danger);}
+  .notif-empty{
+    text-align:center; color:var(--ink-faint); font-size:12.5px;
+    padding:24px 10px;
+  }
+
   .toolbar{
     margin:0 40px 24px;
     background:var(--surface);
@@ -109,7 +175,7 @@
   }
   .toolbar .add-row{display:flex; gap:10px; flex-wrap:wrap; flex:1 1 100%;}
   .toolbar .filter-row{display:flex; gap:10px; flex-wrap:wrap; flex:1 1 100%; border-top:1px dashed var(--line); padding-top:12px; margin-top:2px;}
-  .toolbar input[type=text], .toolbar input[type=date]{
+  .toolbar input[type=text], .toolbar input[type=date], .toolbar input[type=time]{
     border:1px solid var(--line);
     border-radius:10px;
     padding:11px 14px;
@@ -120,7 +186,7 @@
     color:var(--ink);
   }
   .toolbar input[type=text].title-field{flex:1; min-width:200px;}
-  .toolbar input[type=text]:focus, .toolbar input[type=date]:focus{border-color:var(--primary);}
+  .toolbar input[type=text]:focus, .toolbar input[type=date]:focus, .toolbar input[type=time]:focus{border-color:var(--primary);}
   .search-wrap{position:relative; flex:1; min-width:180px;}
   .search-wrap svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:.45;}
   .search-wrap input{width:100%; padding-left:36px;}
@@ -357,14 +423,15 @@
     font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;
     color:var(--ink-faint); margin:14px 0 6px; display:block;
   }
-  .modal input[type=text], .modal input[type=date], .modal select{
+  .modal input[type=text], .modal input[type=date], .modal input[type=time], .modal select{
     width:100%; border:1px solid var(--line); border-radius:10px;
     padding:10px 12px; font-family:'Inter'; font-size:15px; outline:none; color:var(--ink);
     background:var(--surface);
   }
   .modal .title-input{font-family:'Space Grotesk'; font-weight:600; font-size:18px;}
   .modal input:focus, .modal select:focus{border-color:var(--primary);}
-  .field-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .field-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  @media (max-width:480px){ .field-grid{grid-template-columns:1fr 1fr;} }
   .status-pills{display:flex; gap:6px; margin-top:6px;}
   .status-pill-btn{
     flex:1; border:1px solid var(--line); background:var(--surface);
@@ -451,6 +518,15 @@
   <div class="header-right">
     <span class="stat-pill">✓ วันนี้ <b id="doneToday">0</b></span>
     <span class="stat-pill">📋 ทั้งหมด <b id="totalCount">0</b></span>
+    <div class="notif-wrap">
+      <button class="notif-bell" id="notifBell" title="การแจ้งเตือน">
+        🔔<span class="notif-badge" id="notifBadge" style="display:none;">0</span>
+      </button>
+      <div class="notif-panel" id="notifPanel">
+        <div class="notif-panel-head">🔔 งานใกล้/เลยกำหนดส่ง</div>
+        <div id="notifList"></div>
+      </div>
+    </div>
     <div class="status">
       <span class="dot" id="statusDot"></span>
       <span id="statusText">กำลังเชื่อมต่อ...</span>
@@ -471,7 +547,8 @@
       <option value="medium" selected>ความสำคัญ: กลาง</option>
       <option value="high">ความสำคัญ: สูง</option>
     </select>
-    <input type="date" id="dueDateInput" title="กำหนดส่ง (ไม่บังคับ)" />
+    <input type="date" id="dueDateInput" title="วันกำหนดส่ง (ไม่บังคับ)" />
+    <input type="time" id="dueTimeInput" title="เวลากำหนดส่ง (ไม่บังคับ) — ใส่แล้วระบบจะเตือนใน Discord ก่อนถึงเวลาจริง" />
     <button class="primary" id="addBtn">+ เพิ่มงาน</button>
   </div>
   <div class="filter-row">
@@ -533,8 +610,12 @@
           </select>
         </div>
         <div>
-          <span class="field-label">กำหนดส่ง</span>
+          <span class="field-label">วันกำหนดส่ง</span>
           <input type="date" id="modalDueDate" />
+        </div>
+        <div>
+          <span class="field-label">เวลากำหนดส่ง</span>
+          <input type="time" id="modalDueTime" title="ไม่บังคับ — ใส่แล้วระบบจะเตือนใน Discord ก่อนถึงเวลาจริง" />
         </div>
       </div>
 
@@ -570,7 +651,7 @@
 
 <script>
 // ==== ตั้งค่าตรงนี้: วาง URL ของ Google Apps Script Web App ====
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhI6qV-oJWSzt-tYi40s3hHEqdT7_GCF73sWQvLjQdLPI2Z4BPaF7o5zGraJhiABtz/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyR0IKtO8bO73_ko3Ype2iViRg8g9xaGW1TmNFR9UJsBIRK5nDqNd_kJ63uh-LcZn8t/exec";
 // ===============================================================
 
 const dot = document.getElementById('statusDot');
@@ -580,6 +661,7 @@ const addBtn = document.getElementById('addBtn');
 const titleInput = document.getElementById('titleInput');
 const priorityInput = document.getElementById('priorityInput');
 const dueDateInput = document.getElementById('dueDateInput');
+const dueTimeInput = document.getElementById('dueTimeInput');
 const searchInput = document.getElementById('searchInput');
 const filterPriority = document.getElementById('filterPriority');
 const clearFiltersBtn = document.getElementById('clearFilters');
@@ -588,6 +670,14 @@ const columns = { todo: 'col-todo', doing: 'col-doing', done: 'col-done' };
 const nextStatus = { todo: 'doing', doing: 'done', done: null };
 const prevStatus = { todo: null, doing: 'todo', done: 'doing' };
 const statusLabel = { todo: 'To Do', doing: 'Doing', done: 'Done' };
+
+// ---- Notification settings ----
+const DUE_SOON_DAYS = 2; // แจ้งเตือนล่วงหน้ากี่วันก่อนถึงกำหนดส่ง
+const notifBell = document.getElementById('notifBell');
+const notifPanel = document.getElementById('notifPanel');
+const notifBadge = document.getElementById('notifBadge');
+const notifList = document.getElementById('notifList');
+let lastNotifIds = new Set(); // ใช้ตรวจว่ามีงานใหม่ที่ต้องแจ้งเตือนเพิ่มขึ้นหรือไม่ (เพื่อสั่นกระดิ่ง)
 
 let allTasks = [];
 let currentTaskId = null; // task open in modal
@@ -644,6 +734,78 @@ function flowProgress(flow){
   return { done: flow.filter(s => s.done).length, total: flow.length };
 }
 
+function daysUntil(dateStr){
+  if (!dateStr) return null;
+  const today = new Date(todayISO() + 'T00:00:00');
+  const due = new Date(dateStr + 'T00:00:00');
+  return Math.round((due - today) / 86400000);
+}
+
+/** งานที่ยังไม่เสร็จ และเลยกำหนด หรือใกล้ถึงกำหนดส่งภายใน DUE_SOON_DAYS วัน เรียงเลยกำหนดก่อน */
+function getDueNotifications(tasks){
+  return tasks
+    .filter(t => t.status !== 'done' && t.duedate)
+    .map(t => ({ ...t, diff: daysUntil(t.duedate) }))
+    .filter(t => t.diff !== null && t.diff <= DUE_SOON_DAYS)
+    .sort((a, b) => a.diff - b.diff);
+}
+
+function renderNotifications(tasks){
+  const notifs = getDueNotifications(tasks);
+
+  if (notifs.length > 0){
+    notifBadge.style.display = 'flex';
+    notifBadge.textContent = notifs.length > 9 ? '9+' : notifs.length;
+  } else {
+    notifBadge.style.display = 'none';
+  }
+
+  // ถ้ามีงานที่ต้องแจ้งเตือน "ใหม่" เมื่อเทียบกับรอบซิงก์ก่อนหน้า ให้สั่นกระดิ่งเตือนสายตา
+  const currentIds = new Set(notifs.map(t => t.id));
+  let hasNew = false;
+  currentIds.forEach(id => { if (!lastNotifIds.has(id)) hasNew = true; });
+  if (hasNew && lastNotifIds.size > 0){
+    notifBell.classList.remove('ring');
+    void notifBell.offsetWidth; // restart animation
+    notifBell.classList.add('ring');
+  }
+  lastNotifIds = currentIds;
+
+  if (notifs.length === 0){
+    notifList.innerHTML = '<div class="notif-empty">ไม่มีงานใกล้หรือเลยกำหนดส่ง 🎉</div>';
+    return;
+  }
+
+  notifList.innerHTML = notifs.map(t => {
+    const overdue = t.diff < 0;
+    const label = overdue
+      ? `เลยกำหนด ${Math.abs(t.diff)} วัน`
+      : (t.diff === 0 ? 'ครบกำหนดวันนี้' : `อีก ${t.diff} วัน`);
+    return `
+      <div class="notif-item ${overdue ? 'overdue' : ''}" data-id="${t.id}">
+        <span class="notif-dot"></span>
+        <div>
+          <div class="notif-title">${escapeHtml(t.title)}</div>
+          <div class="notif-meta">${label} · 📅 ${escapeHtml(t.duedate)}${t.duetime ? ' ⏰ ' + escapeHtml(t.duetime) : ''}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+notifBell.addEventListener('click', e => {
+  e.stopPropagation();
+  notifPanel.classList.toggle('open');
+});
+notifPanel.addEventListener('click', e => {
+  const item = e.target.closest('.notif-item');
+  if (!item) return;
+  notifPanel.classList.remove('open');
+  openModal(item.dataset.id);
+});
+document.addEventListener('click', e => {
+  if (!notifPanel.contains(e.target) && e.target !== notifBell) notifPanel.classList.remove('open');
+});
+
 function passesFilters(t){
   const q = searchInput.value.trim().toLowerCase();
   if (q && !(t.title || '').toLowerCase().includes(q)) return false;
@@ -668,7 +830,10 @@ function render(tasks){
 
     const prog = flowProgress(t.flow);
     const progressPct = prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
-    const isOverdue = t.duedate && t.duedate < today && status !== 'done';
+    const isOverdue = t.duedate && status !== 'done' && (
+      t.duedate < today ||
+      (t.duedate === today && t.duetime && t.duetime < new Date().toTimeString().slice(0,5))
+    );
     if (status === 'done' && (t.updatedat || '').slice(0,10) === today) doneToday++;
 
     const card = document.createElement('div');
@@ -683,7 +848,7 @@ function render(tasks){
     card.innerHTML = `
       <span class="row-tab">Row ${t.row}</span>
       <div class="card-title">${escapeHtml(t.title)}</div>
-      ${t.duedate ? `<span class="card-due ${isOverdue ? 'overdue' : ''}">📅 ${escapeHtml(t.duedate)}</span>` : ''}
+      ${t.duedate ? `<span class="card-due ${isOverdue ? 'overdue' : ''}">📅 ${escapeHtml(t.duedate)}${t.duetime ? ' ⏰ ' + escapeHtml(t.duetime) : ''}</span>` : ''}
       ${prog.total ? `
         <div class="progress-track"><div class="progress-fill ${progressPct===100?'complete':''}" style="width:${progressPct}%"></div></div>
         <span class="progress-label">🔀 ${prog.done}/${prog.total} ขั้นตอน</span>
@@ -710,6 +875,8 @@ function render(tasks){
 
   document.getElementById('totalCount').textContent = tasks.length;
   document.getElementById('doneToday').textContent = doneToday;
+
+  renderNotifications(tasks);
 }
 
 async function refresh(){
@@ -734,11 +901,12 @@ addBtn.addEventListener('click', async () => {
   if (!isConfigured){ toast('กรุณาตั้งค่า APPS_SCRIPT_URL ก่อน (ดู README.md)', 'err'); return; }
   addBtn.disabled = true;
   try{
-    const data = await apiPost({ action:'create', title, priority: priorityInput.value, dueDate: dueDateInput.value || '' });
+    const data = await apiPost({ action:'create', title, priority: priorityInput.value, dueDate: dueDateInput.value || '', dueTime: dueTimeInput.value || '' });
     if (data.ok){
       render(data.tasks);
       titleInput.value = '';
       dueDateInput.value = '';
+      dueTimeInput.value = '';
       toast('เพิ่มงานแล้ว พร้อม flow อัตโนมัติ 🔀', 'ok');
     }
   } finally {
@@ -806,6 +974,7 @@ const modalOverlay = document.getElementById('modalOverlay');
 const modalTitle = document.getElementById('modalTitle');
 const modalPriority = document.getElementById('modalPriority');
 const modalDueDate = document.getElementById('modalDueDate');
+const modalDueTime = document.getElementById('modalDueTime');
 const modalRowTag = document.getElementById('modalRowTag');
 const modalStatusPills = document.getElementById('modalStatusPills');
 const flowListEl = document.getElementById('flowList');
@@ -821,6 +990,7 @@ function openModal(id){
   modalTitle.value = t.title || '';
   modalPriority.value = t.priority || 'medium';
   modalDueDate.value = t.duedate || '';
+  modalDueTime.value = t.duetime || '';
   modalRowTag.textContent = 'Row ' + t.row;
   renderStatusPills(t.status || 'todo');
   renderFlowList();
@@ -871,7 +1041,8 @@ function scheduleSaveTask(){
       id: currentTaskId,
       title: modalTitle.value.trim(),
       priority: modalPriority.value,
-      dueDate: modalDueDate.value || ''
+      dueDate: modalDueDate.value || '',
+      dueTime: modalDueTime.value || ''
     });
     if (data.ok){ render(data.tasks); flashSaved(); }
   }, 500);
@@ -883,6 +1054,7 @@ function flashSaved(){
 modalTitle.addEventListener('input', scheduleSaveTask);
 modalPriority.addEventListener('change', scheduleSaveTask);
 modalDueDate.addEventListener('change', scheduleSaveTask);
+modalDueTime.addEventListener('change', scheduleSaveTask);
 
 /* ---- Flow (checklist / flowchart) editor ---- */
 function renderFlowList(){
